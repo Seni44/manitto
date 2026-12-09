@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>비밀 마니또 뽑기</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<style>
+:root{--bg:#12362e;--panel:#1b473d;--fg:#f4efe2;--mute:#a9c4b9;--accent:#d93a5b;--gold:#f0c66a}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif;word-break:keep-all}
+main{max-width:480px;margin:0 auto;padding:24px 16px 48px;display:grid;gap:18px;text-align:center}
+h1{font:34px Jua,sans-serif;margin:0}
+input,button{font:inherit;border-radius:10px;border:0;padding:12px;width:100%}
+button{background:var(--accent);color:#fff;font-weight:700;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.grid{display:grid;gap:8px}
+.four{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.card{aspect-ratio:5/7;padding:4px;border:3px solid var(--gold);background:repeating-linear-gradient(45deg,#d93a5b 0 8px,#bd2c4b 8px 16px);font:28px Jua,sans-serif;color:var(--fg);display:grid;place-items:center}
+.card.open{background:var(--fg);color:#12362e;font-size:20px}
+.card.gone{visibility:hidden}
+.card:disabled{opacity:1}
+.names button{background:var(--panel)}
+.names button[aria-pressed="true"]{background:var(--gold);color:#12362e}
+.seat{background:var(--panel);border-radius:12px;padding:8px 4px;display:grid;gap:6px;align-content:start;min-width:0;overflow-wrap:anywhere}
+.seat.me{outline:2px solid var(--gold)}
+.slot{aspect-ratio:5/7;border:2px dashed var(--mute);border-radius:10px}
+.lock{background:var(--panel);border-radius:14px;padding:16px;display:grid;gap:10px}
+.sub{background:transparent;border:1px solid var(--mute)}
+#status{color:var(--gold);min-height:1.6em;margin:0}
+:root{--bg:#cfeaf7;--panel:#fffdf6;--fg:#4a3b52;--mute:#8d7f96;--accent:#b8487a;--gold:#f2a93b}
+body{min-height:100vh;background:radial-gradient(120% 40% at 15% 108%,#a9d98b 60%,#0000 61%),radial-gradient(130% 36% at 95% 106%,#c3e6a0 60%,#0000 61%),linear-gradient(#bfe3f7,#fdf0f4 70%,#fff6dc) fixed}
+.card{border:4px solid #fff;border-radius:12px;box-shadow:0 4px 10px #4a3b5230;background:#ffe3ea center/92% no-repeat;color:var(--fg);place-items:end center}
+.card.open{background:#fff!important;place-items:center}
+.names button,.sub{background:var(--panel);color:var(--fg)}
+.names button[aria-pressed="true"]{background:var(--gold);color:var(--fg)}
+#status{color:var(--accent);font-weight:700}
+.deckbtn{transition:transform .2s}.deckbtn:not(:disabled):hover{transform:translateY(-8px) rotate(-3deg)}
+.spark{position:fixed;pointer-events:none;color:var(--gold);font-size:20px;z-index:9}
+body{background-color:#1d1b45;background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><rect x='12' y='18' width='4' height='4' fill='%23fff'/><rect x='70' y='44' width='2' height='2' fill='%23ffe27a'/><rect x='128' y='10' width='2' height='2' fill='%23fff'/><rect x='96' y='96' width='4' height='4' fill='%23ffe27a'/><rect x='30' y='120' width='2' height='2' fill='%23fff'/><rect x='146' y='134' width='2' height='2' fill='%239fd8ff'/><rect x='54' y='74' width='2' height='2' fill='%23fff'/></svg>");background-attachment:fixed;color:#fdf7e8;padding-bottom:48px}
+body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:40px;background:linear-gradient(#63b86a 0 10px,#8a5a3c 10px);pointer-events:none}
+h1{color:#ffe27a;text-shadow:3px 3px 0 #b8487a}
+#status,#pickName b{color:#ffe27a}
+.seat,.lock{color:#4a3b52}
+.card{image-rendering:pixelated;background-size:86%}
+</style>
+</head>
+<body>
+<main>
+<h1>비밀 마니또 뽑기</h1>
+<p id="status" role="status">불러오는 중...</p>
+<section id="setup" class="grid" hidden>
+  <input class="nm" placeholder="이름 1" maxlength="8"><input class="nm" placeholder="이름 2" maxlength="8"><input class="nm" placeholder="이름 3" maxlength="8"><input class="nm" placeholder="이름 4" maxlength="8">
+  <button id="create">게임 만들기</button>
+</section>
+<section id="game" class="grid" hidden>
+  <div id="pickName" class="grid"><b>1. 내 이름 고르기</b><div id="names" class="four names"></div><b>2. 카드 한 장 뽑기</b></div>
+  <div id="deck" class="four"></div>
+  <div id="seats" class="four"></div>
+  <button id="peek" hidden>내 마니또 확인하기 (3초)</button>
+  <div class="lock"><b id="lockTitle">🔒 마니또 결과표</b><div id="chain">4명 모두 공개를 눌러야 열려요.</div><button id="agree" class="sub" hidden>결과표 공개에 동의</button></div>
+  <button id="copy" class="sub">친구에게 보낼 링크 복사</button>
+  <button id="again" class="sub">새 게임 만들기</button>
+</section>
+</main>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, collection, setDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDUuQrwhQSJpMEQTFrB-PilTWgDo2Hvp58",
+  authDomain: "secret-santa-47014.firebaseapp.com",
+  projectId: "secret-santa-47014",
+  storageBucket: "secret-santa-47014.firebasestorage.app",
+  messagingSenderId: "817366071264",
+  appId: "1:817366071264:web:70a0adca7a51887bd31d85"
+};
+
+const $=id=>document.getElementById(id);
+const say=t=>$('status').textContent=t;
+const EC={name:'ECDH',namedCurve:'P-256'};
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls||'';e.textContent=text??'';return e};
+const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>x.toString(36).padStart(2,'0')).join('');
+const params=new URLSearchParams(location.search);
+let room=params.get('room');
+if(!room){room=newId();history.replaceState(null,'','?room='+room)}
+const KEY='manito:'+room;
+
+// 카드 뒷면 도트 친구들: 코끼리, 고슴도치, 두더지, 공룡
+const PAL={g:'#9fb4c7',b:'#7f98ae',p:'#f59ab0',k:'#2b2140',n:'#8a5a3c',c:'#f6ddb5',m:'#6d5a78',d:'#63b86a',y:'#ffb03a'};
+const ART=["..................................................bbbggggggbbb...bbbbggggggbbbb..bppggggggggppb.bbppggkggkggppbbbbppggggggggppbb.bppgpggggpgppb..bbbggggggggbbb...bbbggggggbbb.......gggggg...........gggg............gggg.............gggg.....................", "......................n..n..........n......n......n..........n......nnnnnnnn.......nnnnnnnnnn....nnnnnnnnnnnnnn...nnnccccccnnn....nnccccccccnn....nncckcckccnn...nnnccccccccnnn...nnpcckkccpnn.....nccccccccn.......nccccccn.........cc..cc.....................", "......................................mmmm...........mmmmmm.........mmmmmmmm.......mmmmmmmmmm......mmkmmmmkmm......mmmmmmmmmm......mmmppppmmm......mmmppppmmm.....pppmppppmppp....pppmmmmmmppp.......mmmmmm.......nnnnnnnnnnnn...nnnnnnnnnnnnnn...nnnnnnnnnnnn..", ".....................y................dddddd.......y.dddddddd.......ddddddkddd......yddddddddd......dddddddpdd......ydddddddd........ddddddd.......yddddccddd....d.dddddccd......dddddddccd......dddddddccd.........ddddd...........ddd.dd......................"].map(px=>{
+  const r=[...px].map((c,i)=>c==='.'?'':`<rect x="${i%16}" y="${Math.floor(i/16)}" width="1.02" height="1.02" fill="${PAL[c]}"/>`).join('');
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">${r}</svg>`)}")`;
+});
+const COLORS=['#fff0d6','#e6f4ff','#eaf7dc','#f3e8ff'];
+const dress=(e,k)=>{e.style.backgroundImage=ART[k];e.style.backgroundColor=COLORS[k]};
+
+// 스윽: 살짝 들렸다가 곡선을 그리며 내 자리로
+function swoosh(card,from){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const r=card.getBoundingClientRect(),dx=from.left-r.left,dy=from.top-r.top,k=from.width/r.width;
+  card.style.transformOrigin='top left';card.style.zIndex=10;
+  card.animate([
+    {transform:`translate(${dx}px,${dy}px) scale(${k})`},
+    {transform:`translate(${dx}px,${dy-45}px) scale(${k*1.18}) rotate(-9deg)`,offset:.3},
+    {transform:`translate(${dx*.35}px,${dy*.35-30}px) scale(1.12) rotate(12deg)`,offset:.65},
+    {transform:'translate(0,7px) scale(.94)',offset:.88},
+    {transform:'none'}
+  ],{duration:1100,easing:'ease-in-out'});
+  for(let n=0;n<10;n++){
+    const p=el('span','spark','✦'),t=n/10;
+    p.style.left=r.left+r.width/2+dx*(1-t)+'px';p.style.top=r.top+r.height/2+dy*(1-t)-Math.sin(t*Math.PI)*40+'px';
+    document.body.append(p);
+    p.animate([{opacity:0},{opacity:1,transform:'scale(1.3)'},{opacity:0,transform:'translateY(14px) scale(.2)'}],{duration:600,delay:200+n*60,fill:'both'}).onfinish=()=>p.remove();
+  }
+}
+
+const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
+const ref=(...p)=>doc(db,'rooms',room,...p);
+let uid,names=null,seats={},cards={},result=null,reveal={},chosen=null,busy=false,drawing=false,flyFrom=null,seatSig=null;
+
+const myKey=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}};
+const mySeat=()=>Object.keys(seats).find(i=>seats[i].uid===uid);
+const aes=(priv,pub,use)=>crypto.subtle.deriveKey({name:'ECDH',public:pub},priv,{name:'AES-GCM',length:256},false,[use]);
+const importPub=s=>crypto.subtle.importKey('raw',un(s),EC,false,[]);
+
+async function openMine(){
+  const i=mySeat(),key=myKey();
+  if(i===undefined||!result||!key)throw new Error('처음 카드를 뽑은 휴대폰과 브라우저에서 열어 주세요.');
+  const priv=await crypto.subtle.importKey('jwk',key,EC,false,['deriveKey']);
+  const [iv,ct]=result.c[i].split('.');
+  const m=await crypto.subtle.decrypt({name:'AES-GCM',iv:un(iv)},await aes(priv,await importPub(result.e),'decrypt'),un(ct));
+  return Number(new TextDecoder().decode(m));
+}
+
+// 4명이 모두 뽑으면 한 바퀴(A→B→C→D→A)로 배정하고 각자만 열 수 있게 암호화
+async function draw(){
+  if(drawing||result||Object.keys(seats).length<4||mySeat()===undefined)return;
+  drawing=true;
+  try{
+    const order=[0,1,2,3];
+    for(let i=3;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[order[i],order[j]]=[order[j],order[i]]}
+    const to={};order.forEach((p,k)=>to[p]=order[(k+1)%4]);
+    const e=await crypto.subtle.generateKey(EC,false,['deriveKey']),c={};
+    for(let i=0;i<4;i++){
+      const iv=crypto.getRandomValues(new Uint8Array(12));
+      const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await aes(e.privateKey,await importPub(seats[i].pub),'encrypt'),new TextEncoder().encode(String(to[i])));
+      c[i]=b64(iv)+'.'+b64(ct);
+    }
+    await setDoc(ref('draw','result'),{e:b64(await crypto.subtle.exportKey('raw',e.publicKey)),c});
+  }catch(err){/* 다른 사람이 먼저 만든 경우 */}
+  drawing=false;
+}
+
+async function pick(card,button){
+  if(busy)return;
+  if(chosen===null||seats[chosen])return say('먼저 내 이름을 골라 주세요.');
+  busy=true;say('카드를 가져오는 중...');
+  try{
+    const pair=await crypto.subtle.generateKey(EC,true,['deriveKey']);
+    localStorage.setItem(KEY,JSON.stringify(await crypto.subtle.exportKey('jwk',pair.privateKey)));
+    const seat=String(chosen);
+    flyFrom=button.getBoundingClientRect();
+    const batch=writeBatch(db);
+    batch.set(ref('seats',seat),{uid,card:String(card),pub:b64(await crypto.subtle.exportKey('raw',pair.publicKey))});
+    batch.set(ref('cards',String(card)),{seat});
+    batch.set(ref('users',uid),{seat});
+    await batch.commit();
+  }catch(err){flyFrom=null;say('뽑지 못했어요. 이미 뽑힌 카드나 이름인지 확인하고 다시 눌러 주세요.')}
+  busy=false;render();
+}
+
+function render(){
+  $('setup').hidden=!!names;$('game').hidden=!names;
+  if(!names)return say('이름 4개를 넣고 게임을 만드세요.');
+  const me=mySeat(),joined=me!==undefined,count=Object.keys(seats).length;
+  $('pickName').hidden=joined||count===4;
+  $('names').replaceChildren(...names.map((n,i)=>{
+    const b=el('button','',n);b.disabled=!!seats[i];b.setAttribute('aria-pressed',String(chosen===i));
+    b.onclick=()=>{chosen=i;render()};return b;
+  }));
+  $('deck').replaceChildren(...[0,1,2,3].map(i=>{
+    const b=el('button','card deckbtn'+(cards[i]?' gone':''),'');dress(b,i);b.setAttribute('aria-label','카드 '+(i+1));
+    b.disabled=joined||!!cards[i];b.onclick=()=>pick(i,b);return b;
+  }));
+  $('deck').hidden=count===4;
+  const sig=JSON.stringify([names,Object.keys(seats),!!result,me]);
+  if(sig!==seatSig){seatSig=sig;$('seats').replaceChildren(...names.map((n,i)=>{
+    const s=el('div','seat'+(String(i)===me?' me':''));
+    const c=seats[i]?el('div','card',result?'':'⏳'):el('div','slot');if(seats[i])dress(c,Number(seats[i].card));
+    s.append(el('b','',n),c);return s;
+  }));}
+  if(flyFrom&&joined){
+    swoosh($('seats').children[me].querySelector('.card'),flyFrom);
+    flyFrom=null;
+  }
+  $('peek').hidden=!(joined&&result);
+  const shown=Object.keys(reveal).length;
+  $('agree').hidden=!(joined&&result&&!reveal[me]);
+  if(shown===4){
+    let i=0;const path=[names[0]];
+    for(let k=0;k<4;k++){i=reveal[i].to;path.push(names[i])}
+    $('lockTitle').textContent='🔓 마니또 결과표';$('chain').textContent=path.join(' → ');
+  }else{
+    $('lockTitle').textContent='🔒 마니또 결과표';$('chain').textContent=`4명 모두 공개를 눌러야 열려요. (${shown}/4)`;
+  }
+  if(!busy)say(result?(joined?'배정 완료! 내 마니또를 확인하세요.':'이미 4명이 모두 뽑은 게임이에요.'):joined?`뽑았어요! ${4-count}명이 더 뽑으면 열려요. 나중에 다시 들어오세요.`:`${count}/4명 뽑음`);
+}
+
+$('create').onclick=async()=>{
+  const n=[...document.querySelectorAll('.nm')].map(i=>i.value.trim());
+  if(n.some(x=>!x)||new Set(n).size<4)return say('서로 다른 이름 4개를 넣어 주세요.');
+  try{await setDoc(ref(),{names:n})}catch(e){say('만들지 못했어요: '+e.code)}
+};
+$('peek').onclick=async()=>{
+  try{
+    const to=await openMine(),card=$('seats').children[mySeat()].querySelector('.card');
+    card.textContent=names[to];card.classList.add('open');$('peek').disabled=true;
+    setTimeout(()=>{$('peek').disabled=false;seatSig=null;render()},3000);
+  }catch(e){say(e.message)}
+};
+$('agree').onclick=async()=>{
+  if($('agree').dataset.sure!=='1'){$('agree').dataset.sure='1';$('agree').textContent='되돌릴 수 없어요. 한 번 더 누르면 동의';return}
+  try{await setDoc(ref('reveal',mySeat()),{to:await openMine()})}catch(e){say(e.message)}
+};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('copy').textContent='링크 복사됨'}catch(e){say('주소창의 링크를 복사해 주세요.')}};
+$('again').onclick=()=>{
+  if($('again').dataset.sure!=='1'){$('again').dataset.sure='1';$('again').textContent='새 링크가 생겨요. 한 번 더 누르기';return}
+  location.search='?room='+newId();
+};
+
+const fail=e=>say('연결 오류: '+(e.code||e.message));
+try{
+  uid=(await signInAnonymously(auth)).user.uid;
+  const watch=(name,set)=>onSnapshot(collection(db,'rooms',room,name),q=>{set(Object.fromEntries(q.docs.map(d=>[d.id,d.data()])));render();draw()},fail);
+  onSnapshot(ref(),s=>{names=s.exists()?s.data().names:null;render()},fail);
+  watch('seats',v=>seats=v);watch('cards',v=>cards=v);watch('reveal',v=>reveal=v);
+  watch('draw',v=>result=v.result||null);
+}catch(e){fail(e)}
+</script>
+</body>
+</html>
